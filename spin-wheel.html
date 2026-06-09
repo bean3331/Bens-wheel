@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spin the Wheel</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Inter:wght@400;500;600&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0d12;
+    --surface: #16161f;
+    --surface2: #1e1e2b;
+    --border: rgba(255,255,255,0.08);
+    --text: #f0f0f5;
+    --muted: #7878a0;
+    --accent: #7c5cfc;
+    --accent2: #fc5c7d;
+    --radius: 12px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 16px 64px;
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    background: linear-gradient(120deg, #fff 30%, var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 4px;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.95rem;
+    margin-bottom: 40px;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 32px;
+    align-items: start;
+    width: 100%;
+    max-width: 1100px;
+  }
+
+  /* ── WHEEL COLUMN ── */
+  .wheel-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+    grid-column: 2;
+  }
+
+  .wheel-wrapper {
+    position: relative;
+    width: 420px;
+    height: 420px;
+    filter: drop-shadow(0 0 48px rgba(124,92,252,0.35));
+  }
+
+  #wheelCanvas {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+  }
+
+  /* pointer */
+  .pointer {
+    position: absolute;
+    top: 50%;
+    right: -18px;
+    transform: translateY(-50%);
+    width: 0;
+    height: 0;
+    border-top: 18px solid transparent;
+    border-bottom: 18px solid transparent;
+    border-right: 38px solid #fff;
+    filter: drop-shadow(0 2px 8px rgba(0,0,0,0.6));
+    z-index: 10;
+  }
+
+  .spin-btn {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 16px 52px;
+    border-radius: 100px;
+    border: none;
+    cursor: pointer;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    transition: transform 0.15s, opacity 0.15s, box-shadow 0.15s;
+    box-shadow: 0 8px 32px rgba(124,92,252,0.45);
+    text-transform: uppercase;
+  }
+
+  .spin-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 12px 40px rgba(124,92,252,0.55); }
+  .spin-btn:active:not(:disabled) { transform: translateY(0); }
+  .spin-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .result-banner {
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .result-text {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.4s, transform 0.4s;
+  }
+
+  .result-text.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* ── SIDE PANELS ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+  }
+
+  .panel-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  /* entries list */
+  #entriesList {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 320px;
+    overflow-y: auto;
+    margin-bottom: 12px;
+  }
+
+  #entriesList::-webkit-scrollbar { width: 4px; }
+  #entriesList::-webkit-scrollbar-track { background: transparent; }
+  #entriesList::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .entry-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 8px 10px;
+    animation: slideIn 0.2s ease;
+  }
+
+  @keyframes slideIn { from { opacity:0; transform: translateX(-8px); } to { opacity:1; transform: translateX(0); } }
+
+  .entry-swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+
+  .entry-label {
+    flex: 1;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .entry-remove {
+    background: none;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 1rem;
+    line-height: 1;
+    padding: 2px 4px;
+    border-radius: 4px;
+    transition: color 0.15s, background 0.15s;
+  }
+  .entry-remove:hover { color: var(--accent2); background: rgba(252,92,125,0.1); }
+
+  .add-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .text-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.9rem;
+    padding: 9px 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .text-input:focus { border-color: var(--accent); }
+
+  .icon-btn {
+    background: var(--accent);
+    border: none;
+    color: #fff;
+    font-size: 1.3rem;
+    width: 38px;
+    height: 38px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: opacity 0.15s, transform 0.15s;
+    flex-shrink: 0;
+  }
+  .icon-btn:hover { opacity: 0.85; transform: scale(1.05); }
+
+  /* options panel */
+  .option-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+
+  .option-row label {
+    font-size: 0.82rem;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .select-input {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.9rem;
+    padding: 8px 12px;
+    outline: none;
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237878a0' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 32px;
+  }
+
+  .range-input {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--surface2);
+    outline: none;
+  }
+  .range-input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+
+  .range-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .range-val {
+    font-size: 0.85rem;
+    color: var(--muted);
+    min-width: 28px;
+    text-align: right;
+  }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .toggle-label { font-size: 0.88rem; color: var(--muted); }
+
+  .toggle {
+    position: relative;
+    width: 40px;
+    height: 22px;
+  }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-track {
+    position: absolute;
+    inset: 0;
+    background: var(--surface2);
+    border-radius: 11px;
+    transition: background 0.2s;
+    cursor: pointer;
+  }
+  .toggle-track::after {
+    content: '';
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 16px; height: 16px;
+    background: var(--muted);
+    border-radius: 50%;
+    transition: transform 0.2s, background 0.2s;
+  }
+  .toggle input:checked + .toggle-track { background: var(--accent); }
+  .toggle input:checked + .toggle-track::after { transform: translateX(18px); background: #fff; }
+
+  .history-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+  .history-list::-webkit-scrollbar { width: 4px; }
+  .history-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .history-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.88rem;
+    color: var(--muted);
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .history-item:last-child { border-bottom: none; }
+  .history-item .h-swatch {
+    width: 10px; height: 10px;
+    border-radius: 3px; flex-shrink: 0;
+  }
+  .history-num {
+    font-size: 0.75rem;
+    color: var(--accent);
+    font-weight: 600;
+    min-width: 18px;
+  }
+
+  /* preset palette chips */
+  .palette-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .palette-chip {
+    display: flex;
+    gap: 3px;
+    padding: 4px 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .palette-chip:hover, .palette-chip.active { border-color: var(--accent); }
+  .palette-chip span {
+    width: 12px; height: 12px;
+    border-radius: 2px;
+    display: block;
+  }
+
+  @media (max-width: 900px) {
+    .layout {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto auto auto;
+    }
+    .wheel-col { grid-column: 1; }
+    .wheel-wrapper { width: min(90vw, 360px); height: min(90vw, 360px); }
+    .left-col, .right-col { grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Spin the Wheel</h1>
+<p class="subtitle">Add your options, customize, and spin!</p>
+
+<div class="layout">
+
+  <!-- LEFT: Entries -->
+  <div class="panel left-col" style="grid-column:1">
+    <div class="panel-title">Entries</div>
+    <ul id="entriesList"></ul>
+    <div class="add-row">
+      <input type="text" id="entryInput" class="text-input" placeholder="Type an entry…" maxlength="40">
+      <button class="icon-btn" onclick="addEntry()" title="Add">+</button>
+    </div>
+  </div>
+
+  <!-- CENTER: Wheel -->
+  <div class="wheel-col">
+    <div class="wheel-wrapper">
+      <canvas id="wheelCanvas" width="500" height="500"></canvas>
+      <div class="pointer"></div>
+    </div>
+    <button class="spin-btn" id="spinBtn" onclick="spin()">SPIN</button>
+    <div class="result-banner">
+      <div class="result-text" id="resultText"></div>
+    </div>
+
+    <!-- History -->
+    <div class="panel" style="width:100%">
+      <div class="panel-title">History</div>
+      <ul class="history-list" id="historyList">
+        <li style="color:var(--muted);font-size:0.85rem">No spins yet.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- RIGHT: Options -->
+  <div class="panel right-col" style="grid-column:3">
+    <div class="panel-title">Customise</div>
+
+    <!-- Palette presets -->
+    <div class="option-row">
+      <label>Color palette</label>
+      <div class="palette-row" id="paletteRow"></div>
+    </div>
+
+    <div class="option-row">
+      <label>Spin duration</label>
+      <div class="range-row">
+        <input type="range" class="range-input" id="durationSlider" min="2" max="10" value="5" step="0.5" oninput="updateDuration(this)">
+        <span class="range-val" id="durationVal">5s</span>
+      </div>
+    </div>
+
+    <div class="option-row">
+      <label>Extra spins (rotations)</label>
+      <div class="range-row">
+        <input type="range" class="range-input" id="extraSpinsSlider" min="2" max="20" value="8" step="1" oninput="updateExtraSpins(this)">
+        <span class="range-val" id="extraSpinsVal">8</span>
+      </div>
+    </div>
+
+    <div class="option-row">
+      <label>Easing style</label>
+      <select class="select-input" id="easingSelect">
+        <option value="cubic">Smooth (cubic)</option>
+        <option value="elastic">Bouncy (elastic)</option>
+        <option value="linear">Linear</option>
+        <option value="back">Overshoot</option>
+      </select>
+    </div>
+
+    <div class="toggle-row">
+      <span class="toggle-label">Show labels on wheel</span>
+      <label class="toggle">
+        <input type="checkbox" id="showLabels" checked onchange="drawWheel()">
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+
+    <div class="toggle-row">
+      <span class="toggle-label">Remove winner after spin</span>
+      <label class="toggle">
+        <input type="checkbox" id="removeWinner">
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+
+    <div class="toggle-row">
+      <span class="toggle-label">Sound effects</span>
+      <label class="toggle">
+        <input type="checkbox" id="soundToggle" checked>
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── DATA ────────────────────────────────────────────────────────────────────
+const PALETTES = [
+  { name:'Neon', colors:['#7c5cfc','#fc5c7d','#5cf4fc','#fcdb5c','#5cfc8e','#fc8c5c'] },
+  { name:'Pastel', colors:['#f9c5d1','#b8e0ff','#c9f5a5','#ffeab3','#d0b8ff','#ffb3d9'] },
+  { name:'Ocean', colors:['#0077b6','#00b4d8','#90e0ef','#0096c7','#48cae4','#023e8a'] },
+  { name:'Fire', colors:['#ef233c','#f77f00','#fcbf49','#d62828','#e07a5f','#f4a261'] },
+  { name:'Forest', colors:['#2d6a4f','#40916c','#52b788','#74c69d','#95d5b2','#b7e4c7'] },
+  { name:'Mono', colors:['#e0e0e0','#bdbdbd','#9e9e9e','#757575','#616161','#424242'] },
+];
+
+let entries = [
+  { label: 'Option 1' },
+  { label: 'Option 2' },
+  { label: 'Option 3' },
+  { label: 'Option 4' },
+  { label: 'Option 5' },
+  { label: 'Option 6' },
+];
+
+let currentPaletteIdx = 0;
+let spinDuration = 5000;
+let extraSpins = 8;
+let isSpinning = false;
+let currentAngle = 0;
+let spinCount = 0;
+const history = [];
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+function init() {
+  renderPalettes();
+  renderEntries();
+  drawWheel();
+  document.getElementById('entryInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addEntry();
+  });
+  document.getElementById('paletteRow').children[0].classList.add('active');
+}
+
+// ─── PALETTE ─────────────────────────────────────────────────────────────────
+function renderPalettes() {
+  const row = document.getElementById('paletteRow');
+  row.innerHTML = '';
+  PALETTES.forEach((p, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'palette-chip' + (i === currentPaletteIdx ? ' active' : '');
+    chip.title = p.name;
+    p.colors.slice(0,4).forEach(c => {
+      const s = document.createElement('span');
+      s.style.background = c;
+      chip.appendChild(s);
+    });
+    chip.onclick = () => {
+      currentPaletteIdx = i;
+      document.querySelectorAll('.palette-chip').forEach((ch,j) =>
+        ch.classList.toggle('active', j===i));
+      drawWheel();
+    };
+    row.appendChild(chip);
+  });
+}
+
+function getPalette() {
+  const p = PALETTES[currentPaletteIdx].colors;
+  return entries.map((_,i) => p[i % p.length]);
+}
+
+// ─── ENTRIES ─────────────────────────────────────────────────────────────────
+function renderEntries() {
+  const list = document.getElementById('entriesList');
+  list.innerHTML = '';
+  const palette = getPalette();
+  entries.forEach((e, i) => {
+    const li = document.createElement('li');
+    li.className = 'entry-item';
+    li.innerHTML = `
+      <div class="entry-swatch" style="background:${palette[i]}"></div>
+      <span class="entry-label">${e.label}</span>
+      <button class="entry-remove" onclick="removeEntry(${i})" title="Remove">×</button>
+    `;
+    list.appendChild(li);
+  });
+}
+
+function addEntry() {
+  const input = document.getElementById('entryInput');
+  const val = input.value.trim();
+  if (!val) return;
+  entries.push({ label: val });
+  input.value = '';
+  renderEntries();
+  drawWheel();
+}
+
+function removeEntry(i) {
+  if (entries.length <= 2) return alert('Need at least 2 entries!');
+  entries.splice(i, 1);
+  renderEntries();
+  drawWheel();
+}
+
+// ─── WHEEL DRAWING ────────────────────────────────────────────────────────────
+const canvas = document.getElementById('wheelCanvas');
+const ctx = canvas.getContext('2d');
+
+function drawWheel(angle = currentAngle) {
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H/2, r = W/2 - 4;
+  ctx.clearRect(0, 0, W, H);
+
+  const n = entries.length;
+  const arc = (2 * Math.PI) / n;
+  const palette = getPalette();
+  const showLabels = document.getElementById('showLabels').checked;
+
+  for (let i = 0; i < n; i++) {
+    const start = angle + i * arc;
+    const end = start + arc;
+
+    // Slice
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, start, end);
+    ctx.closePath();
+    ctx.fillStyle = palette[i];
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Label
+    if (showLabels) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(start + arc / 2);
+      const maxW = r * 0.62;
+      const label = entries[i].label;
+      const fontSize = Math.min(20, Math.max(11, 420 / n / 2.2));
+      ctx.font = `600 ${fontSize}px Inter, sans-serif`;
+      ctx.fillStyle = contrastColor(palette[i]);
+      ctx.shadowColor = 'rgba(0,0,0,0.3)';
+      ctx.shadowBlur = 4;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      const text = truncText(ctx, label, maxW);
+      ctx.fillText(text, r - 14, 0);
+      ctx.restore();
+    }
+  }
+
+  // Center hub
+  ctx.beginPath();
+  ctx.arc(cx, cy, 22, 0, 2*Math.PI);
+  ctx.fillStyle = '#0d0d12';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Center dot
+  ctx.beginPath();
+  ctx.arc(cx, cy, 8, 0, 2*Math.PI);
+  ctx.fillStyle = '#7c5cfc';
+  ctx.fill();
+}
+
+function truncText(ctx, text, maxW) {
+  if (ctx.measureText(text).width <= maxW) return text;
+  while (text.length > 1 && ctx.measureText(text + '…').width > maxW) text = text.slice(0,-1);
+  return text + '…';
+}
+
+function contrastColor(hex) {
+  const r = parseInt(hex.slice(1,3),16);
+  const g = parseInt(hex.slice(3,5),16);
+  const b = parseInt(hex.slice(5,7),16);
+  const luminance = (0.299*r + 0.587*g + 0.114*b) / 255;
+  return luminance > 0.55 ? '#111' : '#fff';
+}
+
+// ─── SPIN ─────────────────────────────────────────────────────────────────────
+function spin() {
+  if (isSpinning) return;
+  isSpinning = true;
+  document.getElementById('spinBtn').disabled = true;
+  const resultEl = document.getElementById('resultText');
+  resultEl.classList.remove('show');
+
+  const n = entries.length;
+  const arc = (2 * Math.PI) / n;
+
+  // Pick random winner
+  const winnerIdx = Math.floor(Math.random() * n);
+
+  // Target: pointer is at angle=0 (right side), so winner slice center lands there
+  // Slice i center is at: currentAngle + i*arc + arc/2
+  // We want that = 0 (mod 2π), so totalRotation = -(currentAngle + winnerIdx*arc + arc/2) + extra full spins
+  const targetAngleOnWheel = -(currentAngle + winnerIdx * arc + arc / 2);
+  const totalRotation = targetAngleOnWheel - currentAngle + (extraSpins * 2 * Math.PI) + currentAngle;
+
+  const startAngle = currentAngle;
+  const endAngle = currentAngle + totalRotation;
+
+  const start = performance.now();
+  const duration = spinDuration;
+  const easing = document.getElementById('easingSelect').value;
+
+  // Tick sound
+  let lastTick = -1;
+  const audioCtx = document.getElementById('soundToggle').checked ? new (window.AudioContext || window.webkitAudioContext)() : null;
+
+  function tick(elapsed) {
+    const progress = Math.min(elapsed / duration, 1);
+    const eased = applyEasing(progress, easing);
+    const angle = startAngle + (endAngle - startAngle) * eased;
+    currentAngle = angle;
+    drawWheel(angle);
+
+    // Tick sound on each slice crossing
+    if (audioCtx) {
+      const normalizedAngle = ((angle % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+      const currentSlice = Math.floor(normalizedAngle / arc);
+      if (currentSlice !== lastTick) {
+        playTick(audioCtx, progress);
+        lastTick = currentSlice;
+      }
+    }
+
+    if (progress < 1) {
+      requestAnimationFrame(t => tick(t - start));
+    } else {
+      currentAngle = endAngle;
+      isSpinning = false;
+      document.getElementById('spinBtn').disabled = false;
+      spinCount++;
+
+      const winner = entries[winnerIdx];
+      const palette = getPalette();
+
+      // Show result
+      resultEl.textContent = '🎉 ' + winner.label;
+      resultEl.style.color = palette[winnerIdx];
+      requestAnimationFrame(() => resultEl.classList.add('show'));
+
+      // Play win sound
+      if (audioCtx) playWin(audioCtx);
+
+      // History
+      addHistory(winner.label, palette[winnerIdx], spinCount);
+
+      // Remove winner
+      if (document.getElementById('removeWinner').checked && entries.length > 2) {
+        setTimeout(() => {
+          entries.splice(winnerIdx, 1);
+          renderEntries();
+          drawWheel();
+        }, 1200);
+      }
+    }
+  }
+
+  requestAnimationFrame(t => tick(0));
+}
+
+function applyEasing(t, type) {
+  switch(type) {
+    case 'cubic': return 1 - Math.pow(1-t, 3);
+    case 'elastic': {
+      if (t === 0 || t === 1) return t;
+      const p = 0.4;
+      return Math.pow(2, -10*t) * Math.sin((t - p/4) * (2*Math.PI)/p) + 1;
+    }
+    case 'linear': return t;
+    case 'back': {
+      const c1 = 1.70158, c3 = c1+1;
+      return 1 + c3 * Math.pow(t-1, 3) + c1 * Math.pow(t-1, 2);
+    }
+    default: return 1 - Math.pow(1-t, 3);
+  }
+}
+
+function playTick(ctx, progress) {
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.connect(g); g.connect(ctx.destination);
+  o.frequency.value = 600 + (1-progress)*400;
+  o.type = 'triangle';
+  g.gain.setValueAtTime(0.08 * (1 - progress*0.5), ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.05);
+  o.start(ctx.currentTime);
+  o.stop(ctx.currentTime + 0.05);
+}
+
+function playWin(ctx) {
+  [523,659,784,1047].forEach((freq, i) => {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.connect(g); g.connect(ctx.destination);
+    o.frequency.value = freq;
+    o.type = 'sine';
+    const t = ctx.currentTime + i*0.12;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.18, t+0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, t+0.4);
+    o.start(t); o.stop(t+0.4);
+  });
+}
+
+// ─── HISTORY ─────────────────────────────────────────────────────────────────
+function addHistory(label, color, num) {
+  history.unshift({ label, color, num });
+  const list = document.getElementById('historyList');
+  if (list.children[0]?.textContent === 'No spins yet.') list.innerHTML = '';
+  const li = document.createElement('li');
+  li.className = 'history-item';
+  li.innerHTML = `<span class="history-num">#${num}</span><span class="h-swatch" style="background:${color}"></span><span>${label}</span>`;
+  list.prepend(li);
+}
+
+// ─── CONTROLS ────────────────────────────────────────────────────────────────
+function updateDuration(el) {
+  spinDuration = parseFloat(el.value) * 1000;
+  document.getElementById('durationVal').textContent = el.value + 's';
+}
+function updateExtraSpins(el) {
+  extraSpins = parseInt(el.value);
+  document.getElementById('extraSpinsVal').textContent = el.value;
+}
+
+// ─── GO ───────────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>
